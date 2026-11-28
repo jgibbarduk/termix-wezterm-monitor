@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      # Build first: validate checks that the dist/ entries the manifest
+      # names actually exist, so it fails on a clean checkout otherwise.
+      - name: Build
+        run: npm run build
+
+      - name: Validate plugin
+        run: npm run validate
+
+      - name: Pack
+        run: npm run pack
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tmxplug
+          path: '*.tmxplug'
+          if-no-files-found: error
