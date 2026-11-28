@@ -6,6 +6,14 @@ ThinkTerm window, tab and pane on your hosts, from inside Termix.
 Modeled on the official [Tmux Monitor](https://github.com/Termix-SSH/Plugin-Tmux-Monitor)
 plugin, for a multiplexer that works differently.
 
+## Screenshots
+
+![WezTerm Monitor: the pane tree on the left, a live preview and a send box on the right](docs/screenshots/panel.svg)
+
+<sub>The pane tree on the left, a live preview of the selected pane on the
+right, and a box to run a command in it. This is a placeholder — see
+[docs/screenshots](docs/screenshots) for how to replace it.</sub>
+
 ## Why this is not just "tmux monitor for WezTerm"
 
 tmux runs as a **server on the host**. Anyone who can SSH to that host can

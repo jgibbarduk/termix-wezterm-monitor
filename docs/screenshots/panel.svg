@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="t d">
+  <title id="t">WezTerm Monitor placeholder</title>
+  <desc id="d">A placeholder image standing in for a screenshot of the plugin.</desc>
+
+  <rect width="960" height="540" fill="#1b1d23"/>
+  <rect x="0.5" y="0.5" width="959" height="539" fill="none" stroke="#3a3f4b"/>
+
+  <!-- window chrome -->
+  <rect x="0" y="0" width="960" height="36" fill="#22252c"/>
+  <circle cx="22" cy="18" r="5" fill="#3a3f4b"/>
+  <circle cx="40" cy="18" r="5" fill="#3a3f4b"/>
+  <circle cx="58" cy="18" r="5" fill="#3a3f4b"/>
+  <text x="80" y="23" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#8b93a3">WezTerm Monitor</text>
+
+  <!-- left: tree -->
+  <rect x="0" y="36" width="300" height="504" fill="#1f2229"/>
+  <line x1="300" y1="36" x2="300" y2="540" stroke="#3a3f4b"/>
+
+  <text x="16" y="62" font-family="ui-monospace, monospace" font-size="11" fill="#6f7787">8 windows · 15 panes · thinkterm</text>
+
+  <!-- window entries -->
+  <g font-family="ui-monospace, monospace" font-size="12" fill="#c9d1e0">
+    <text x="16" y="94">▾ window 0</text>
+    <text x="32" y="114" fill="#8b93a3">▾ tab 0</text>
+    <rect x="24" y="122" width="268" height="22" rx="3" fill="#2b3a4f"/>
+    <text x="44" y="138" fill="#e6edf7">▪ 0  ~</text>
+
+    <text x="16" y="168">▾ window 1</text>
+    <text x="32" y="188" fill="#8b93a3">▾ tab 1</text>
+    <text x="44" y="208">▪ 1  ../api-service</text>
+    <text x="44" y="228">▪ 2  ../api-service</text>
+
+    <text x="16" y="258">▾ window 6</text>
+    <text x="32" y="278" fill="#8b93a3">▾ tab 14</text>
+    <text x="44" y="298">▪ 18  cargo watch -x run</text>
+    <text x="44" y="318">▪ 19  ../storage-cli</text>
+
+    <text x="16" y="348">▸ window 8</text>
+    <text x="16" y="368">▸ window 9</text>
+  </g>
+
+  <!-- right: preview -->
+  <rect x="300" y="36" width="660" height="504" fill="#16181d"/>
+  <text x="316" y="62" font-family="ui-monospace, monospace" font-size="11" fill="#6f7787">WezTerm · 0</text>
+
+  <g font-family="ui-monospace, monospace" font-size="12" fill="#c9d1e0">
+    <text x="316" y="96">❯ cargo watch -x run</text>
+    <text x="316" y="118" fill="#7d8698">Watching src/…</text>
+    <text x="316" y="140" fill="#7d8698">compiled in 1.2s</text>
+    <text x="316" y="170" fill="#8fd18f">✓ ready</text>
+    <text x="316" y="196">❯ echo TERMIX_SEND_OK</text>
+    <text x="316" y="218" fill="#c9d1e0">TERMIX_SEND_OK</text>
+    <text x="316" y="244">❯ <tspan fill="#6f7787">▊</tspan></text>
+  </g>
+
+  <!-- send box -->
+  <rect x="316" y="486" width="580" height="34" rx="5" fill="#1f2229" stroke="#3a3f4b"/>
+  <text x="330" y="508" font-family="ui-monospace, monospace" font-size="12" fill="#5c6474">Type a command to run in this pane</text>
+
+  <!-- the placeholder ribbon -->
+  <g transform="translate(480 270) rotate(-8)">
+    <rect x="-210" y="-30" width="420" height="60" rx="8" fill="#1b1d23" opacity="0.92" stroke="#3a3f4b"/>
+    <text x="0" y="0" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="600" fill="#8b93a3">SCREENSHOT PLACEHOLDER</text>
+    <text x="0" y="20" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5c6474">replace docs/screenshots/panel.png with a real capture</text>
+  </g>
+</svg>
