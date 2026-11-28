@@ -248,7 +248,12 @@ export function runCli(
 export interface WeztermPane {
   windowId: number;
   tabId: number;
+  /** Numeric id for a local pane; -1 for one on another machine. */
   paneId: number;
+  /** The id as the CLI printed it: "18" or "MACHINE/18". */
+  paneRef: string;
+  /** True when this pane lives on another server and needs `--pane`. */
+  isRemote: boolean;
   /** User-set pane label, or null. */
   label: string | null;
   /** Present on ThinkTerm only. */
@@ -261,6 +266,7 @@ export interface WeztermPane {
   windowTitle: string;
   isActive: boolean;
   isZoomed: boolean;
+  hasUnseenOutput?: boolean;
   /** Present on ThinkTerm only. */
   space?: string;
   spaceId?: string;
@@ -289,15 +295,28 @@ export function parsePanes(json: string): WeztermPane[] {
   for (const entry of raw) {
     if (!entry || typeof entry !== "object") continue;
     const row = entry as Record<string, unknown>;
-    const paneId = Number(row.pane_id);
+    // `pane_id` is a number for one of this machine's panes and "MACHINE/ID"
+    // for one on another server. Those address differently (`--pane` not
+    // `--pane-id`), so keep the raw value and a numeric id when there is one.
+    const rawPaneId = row.pane_id;
+    const localPaneId =
+      typeof rawPaneId === "number"
+        ? rawPaneId
+        : typeof rawPaneId === "string" && /^\d+$/.test(rawPaneId)
+          ? Number(rawPaneId)
+          : null;
+    const remotePane = typeof rawPaneId === "string" && rawPaneId.includes("/");
     const tabId = Number(row.tab_id);
     const windowId = Number(row.window_id);
-    if (!Number.isFinite(paneId) || !Number.isFinite(tabId)) continue;
+    if (localPaneId === null && !remotePane) continue;
+    if (!Number.isFinite(tabId)) continue;
     const size = (row.size ?? {}) as Record<string, unknown>;
     panes.push({
       windowId: Number.isFinite(windowId) ? windowId : 0,
       tabId,
-      paneId,
+      paneId: localPaneId ?? -1,
+      paneRef: typeof rawPaneId === "string" ? rawPaneId : String(rawPaneId),
+      isRemote: remotePane,
       label: typeof row.label === "string" ? row.label : null,
       machine: typeof row.machine === "string" ? row.machine : null,
       workspace: typeof row.workspace === "string" ? row.workspace : "",
@@ -311,6 +330,7 @@ export function parsePanes(json: string): WeztermPane[] {
       windowTitle: typeof row.window_title === "string" ? row.window_title : "",
       isActive: row.is_active === true,
       isZoomed: row.is_zoomed === true,
+      hasUnseenOutput: row.has_unseen_output === true,
       space: typeof row.space === "string" ? row.space : undefined,
       spaceId: typeof row.space_id === "string" ? row.space_id : undefined,
       project: typeof row.project === "string" ? row.project : undefined,
@@ -359,6 +379,16 @@ export function groupPanes(panes: WeztermPane[]): WeztermWindow[] {
  * Anything else has to survive a round trip through the shell as a bare
  * argument, hence the integer and range check.
  */
+/** A pane reference a CLI flag can take: "18" or "MACHINE/18". */
+export function isPaneRef(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 128) {
+    return false;
+  }
+  // Each part must start alphanumeric: a leading "-" would be read as a flag
+  // by the CLI, and "_" or "." alone selects nothing.
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(value);
+}
+
 export function isPaneId(value: unknown): value is number {
   if (value === null || value === undefined || value === "") return false;
   const n = typeof value === "number" ? value : Number(value);
@@ -369,14 +399,16 @@ export function isPaneId(value: unknown): value is number {
 export async function paneText(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
   lines = 200,
 ): Promise<string> {
   const start = Math.max(0, lines);
+  const target = paneRef.includes("/")
+    ? ["--pane", `'${paneRef.replace(/'/g, `'\\''`)}'`]
+    : ["--pane-id", paneRef];
   return runCli(conn, env, [
     "get-text",
-    "--pane-id",
-    String(paneId),
+    ...target,
     "--start-line",
     String(-start),
   ]);

@@ -3,6 +3,7 @@ import {
   buildDetectionScriptForTest,
   groupPanes,
   isPaneId,
+  isPaneRef,
   parseDetection,
   parsePanes,
 } from "../../src/backend/wezterm.js";
@@ -219,5 +220,65 @@ describe("detection script: socket and binary sources", () => {
     const script = buildDetectionScriptForTest();
     expect(script).toContain("$HOME/.local/share/wezterm/sock");
     expect(script).not.toContain('"$HOME/.local/share/wezterm/sock"');
+  });
+});
+
+describe("remote panes", () => {
+  it("keeps a pane whose id is MACHINE/ID instead of dropping it", () => {
+    // `pane_id` is a number for a local pane and "MACHINE/ID" for one on
+    // another server. Number("box1/18") is NaN, which used to discard the row.
+    const [pane] = parsePanes(
+      JSON.stringify([
+        {
+          window_id: 0,
+          tab_id: 1,
+          pane_id: "box1/18",
+          workspace: "w",
+          title: "t",
+          cwd: "",
+          size: { rows: 1, cols: 1 },
+          is_active: false,
+          is_zoomed: false,
+        },
+      ]),
+    );
+    expect(pane.isRemote).toBe(true);
+    expect(pane.paneRef).toBe("box1/18");
+    expect(pane.paneId).toBe(-1);
+  });
+
+  it("reads a numeric pane id as a local reference", () => {
+    const [pane] = parsePanes(
+      JSON.stringify([
+        {
+          window_id: 0,
+          tab_id: 1,
+          pane_id: 18,
+          workspace: "w",
+          title: "t",
+          cwd: "",
+          size: { rows: 1, cols: 1 },
+          is_active: true,
+          is_zoomed: false,
+        },
+      ]),
+    );
+    expect(pane.isRemote).toBe(false);
+    expect(pane.paneRef).toBe("18");
+    expect(pane.paneId).toBe(18);
+  });
+});
+
+describe("isPaneRef", () => {
+  it("accepts a local id and a MACHINE/ID reference", () => {
+    expect(isPaneRef("18")).toBe(true);
+    expect(isPaneRef("box1/18")).toBe(true);
+  });
+
+  it("rejects anything that could reach the shell", () => {
+    expect(isPaneRef("1; rm -rf /")).toBe(false);
+    expect(isPaneRef("a/b/c")).toBe(false);
+    expect(isPaneRef("")).toBe(false);
+    expect(isPaneRef("-1")).toBe(false);
   });
 });

@@ -49,7 +49,7 @@ export function WeztermMonitor({
     selected && data
       ? (data.windows
           .flatMap((window) => window.tabs.flatMap((tab) => tab.panes))
-          .find((pane) => pane.paneId === selected.paneId) ?? null)
+          .find((pane) => pane.paneRef === selected.paneRef) ?? null)
       : selected;
 
   const flavour = data?.environment.flavour;
@@ -95,7 +95,7 @@ export function WeztermMonitor({
           <SessionTree
             hostId={hostId}
             windows={data?.windows ?? []}
-            selectedPaneId={liveSelected?.paneId ?? null}
+            selectedPaneId={liveSelected?.paneRef ?? null}
             onSelect={setSelected}
             onChanged={reload}
           />
@@ -105,7 +105,7 @@ export function WeztermMonitor({
             <div className="flex h-full min-h-0 flex-col">
               <PanePreview
                 hostId={hostId}
-                paneId={liveSelected.paneId}
+                paneRef={liveSelected.paneRef}
                 visible={isVisible}
               />
               <div className="border-t border-border p-2">

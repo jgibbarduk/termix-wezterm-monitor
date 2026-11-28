@@ -84,23 +84,22 @@ export async function paneTree(
 export async function paneTextFor(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
   lines: number,
 ): Promise<string> {
-  return paneText(conn, env, paneId, lines);
+  return paneText(conn, env, paneRef, lines);
 }
 
 /** `cli split-pane` returns the new pane id on stdout. */
 export async function splitPane(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
   direction: "right" | "bottom",
 ): Promise<number> {
   const output = await runCli(conn, env, [
     "split-pane",
-    "--pane-id",
-    String(paneId),
+    ...paneTarget(paneRef),
     "--" + direction,
   ]);
   const created = Number(output.trim().split("\n").pop());
@@ -130,20 +129,25 @@ export function quoteArg(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+/** A pane reference selects the right flag for a local or a remote pane. */
+export function paneTarget(ref: string): string[] {
+  return ref.includes("/") ? ["--pane", quoteArg(ref)] : ["--pane-id", ref];
+}
+
 export async function killPane(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
 ): Promise<void> {
-  await runCli(conn, env, ["kill-pane", "--pane-id", String(paneId)]);
+  await runCli(conn, env, ["kill-pane", ...paneTarget(paneRef)]);
 }
 
 export async function focusPane(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
 ): Promise<void> {
-  await runCli(conn, env, ["activate-pane", "--pane-id", String(paneId)]);
+  await runCli(conn, env, ["activate-pane", ...paneTarget(paneRef)]);
 }
 
 export async function setTabTitle(
@@ -158,10 +162,10 @@ export async function setTabTitle(
 export async function setPaneLabel(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
   label: string,
 ): Promise<void> {
-  await runCli(conn, env, ["set-pane-label", "--pane-id", String(paneId), quoteArg(label)]);
+  await runCli(conn, env, ["set-pane-label", ...paneTarget(paneRef), quoteArg(label)]);
 }
 
 /**
@@ -175,11 +179,11 @@ export async function setPaneLabel(
 export async function sendText(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
   text: string,
   submit: boolean,
 ): Promise<void> {
-  const args = ["send-text", "--pane-id", String(paneId)];
+  const args = ["send-text", ...paneTarget(paneRef)];
   if (submit) args.push("--no-paste", "--enter");
   args.push(quoteArg(text));
   await runCli(conn, env, args);
@@ -188,7 +192,7 @@ export async function sendText(
 export async function zoomPane(
   conn: Client,
   env: WeztermEnvironment,
-  paneId: number,
+  paneRef: string,
 ): Promise<void> {
-  await runCli(conn, env, ["zoom-pane", "--pane-id", String(paneId), "--toggle"]);
+  await runCli(conn, env, ["zoom-pane", ...paneTarget(paneRef), "--toggle"]);
 }

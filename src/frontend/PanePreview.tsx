@@ -13,11 +13,11 @@ import { fetchPaneText, sendText } from "./api.js";
  */
 export function PanePreview({
   hostId,
-  paneId,
+  paneRef,
   visible,
 }: {
   hostId: number;
-  paneId: number | null;
+  paneRef: string | null;
   visible: boolean;
 }) {
   const { t } = useTranslation();
@@ -30,8 +30,8 @@ export function PanePreview({
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (paneId === null || !visible) return;
-    const id = paneId;
+    if (paneRef === null || !visible) return;
+    const id = paneRef;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Back off after a failure so a closed pane or a downed host is not polled
@@ -60,19 +60,19 @@ export function PanePreview({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [hostId, paneId, visible, nonce]);
+  }, [hostId, paneRef, visible, nonce]);
 
-  if (paneId === null) {
+  if (paneRef === null) {
     return null;
   }
 
   async function submit() {
-    if (!input.trim() || paneId === null) return;
+    if (!input.trim() || paneRef === null) return;
     setSending(true);
     try {
       // Runs the text as a command: --no-paste plus --enter, so the program
       // receives it like typing rather than as a bracketed paste.
-      await sendText(hostId, paneId, input, true);
+      await sendText(hostId, paneRef, input, true);
       setInput("");
       setNonce((value) => value + 1);
     } catch (err) {
@@ -86,7 +86,7 @@ export function PanePreview({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
         <span className="text-xs text-muted-foreground">
-          {t("card.title")} · {paneId}
+          {t("card.title")} · {paneRef}
         </span>
         <button
           type="button"

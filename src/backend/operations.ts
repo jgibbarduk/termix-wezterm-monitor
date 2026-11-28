@@ -3,7 +3,7 @@ import type {
   PluginOperationContext,
 } from "@termix-ssh/plugin-sdk/backend";
 import { listPanes, withWezterm, killPane } from "./hosts.js";
-import { isPaneId } from "./wezterm.js";
+import { isPaneRef } from "./wezterm.js";
 import type { SummaryCache } from "./summary.js";
 
 async function hostOf(ctx: PluginContext, context: PluginOperationContext) {
@@ -63,13 +63,14 @@ export function registerOperations(
       `Would close the WezTerm pane ${context.resourceKey}`,
     run: async (_input, context) => {
       // Validate the string form first: Number("") is 0, which is a valid pane
-      // id, so an empty resource key would otherwise close pane 0.
-      if (!isPaneId(context.resourceKey)) throw new Error("Invalid pane id");
-      const paneId = Number(context.resourceKey);
+      // id, so an empty resource key would otherwise close pane 0. A remote
+      // pane arrives as "MACHINE/ID".
+      const paneRef = String(context.resourceKey ?? "");
+      if (!isPaneRef(paneRef)) throw new Error("Invalid pane id");
       const host = await hostOf(ctx, context);
-      await withWezterm(ctx, host, (conn, env) => killPane(conn, env, paneId));
+      await withWezterm(ctx, host, (conn, env) => killPane(conn, env, paneRef));
       summary.invalidate(host.id);
-      return { summary: `Closed pane ${paneId}`, changed: true };
+      return { summary: `Closed pane ${paneRef}`, changed: true };
     },
   });
 }

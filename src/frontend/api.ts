@@ -20,7 +20,12 @@ export interface PaneSize {
 export interface WeztermPane {
   windowId: number;
   tabId: number;
+  /** Numeric id for a local pane; -1 when it lives on another machine. */
   paneId: number;
+  /** The id as the CLI printed it: "18" or "MACHINE/18". */
+  paneRef: string;
+  /** True when the pane is on another server and needs `--pane`. */
+  isRemote: boolean;
   label: string | null;
   machine: string | null;
   workspace: string;
@@ -76,11 +81,11 @@ export async function fetchOverview(hostId: number): Promise<Overview> {
 
 export async function fetchPaneText(
   hostId: number,
-  paneId: number,
+  paneRef: string,
   lines = 200,
 ): Promise<string> {
   const { data } = await api().get<{ text: string }>(
-    `/${hostId}/panes/${paneId}/text`,
+    `/${hostId}/panes/${encodeURIComponent(paneRef)}/text`,
     { params: { lines } },
   );
   return data.text;
@@ -93,11 +98,11 @@ export async function fetchSummary(): Promise<HostSummaryRow[]> {
 
 export async function splitPane(
   hostId: number,
-  paneId: number,
+  paneRef: string,
   direction: "right" | "bottom",
 ): Promise<number> {
   const { data } = await api().post<{ paneId: number }>(`/${hostId}/split`, {
-    paneId,
+    paneId: paneRef,
     direction,
   });
   return data.paneId;
@@ -111,20 +116,23 @@ export async function spawnPane(
   return data.paneId;
 }
 
-export async function killPane(hostId: number, paneId: number): Promise<void> {
-  await api().post(`/${hostId}/panes/${paneId}/kill`, { paneId });
+export async function killPane(hostId: number, paneRef: string): Promise<void> {
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/kill`, { paneId: paneRef });
 }
 
-export async function focusPane(hostId: number, paneId: number): Promise<void> {
-  await api().post(`/${hostId}/panes/${paneId}/focus`, { paneId });
+export async function focusPane(hostId: number, paneRef: string): Promise<void> {
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/focus`, { paneId: paneRef });
 }
 
 export async function labelPane(
   hostId: number,
-  paneId: number,
+  paneRef: string,
   label: string,
 ): Promise<void> {
-  await api().post(`/${hostId}/panes/${paneId}/label`, { paneId, label });
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/label`, {
+    paneId: paneRef,
+    label,
+  });
 }
 
 export async function renameTab(
@@ -137,15 +145,19 @@ export async function renameTab(
 
 export async function sendText(
   hostId: number,
-  paneId: number,
+  paneRef: string,
   text: string,
   submit: boolean,
 ): Promise<void> {
-  await api().post(`/${hostId}/panes/${paneId}/send`, { paneId, text, submit });
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/send`, {
+    paneId: paneRef,
+    text,
+    submit,
+  });
 }
 
-export async function zoomPane(hostId: number, paneId: number): Promise<void> {
-  await api().post(`/${hostId}/panes/${paneId}/zoom`, { paneId });
+export async function zoomPane(hostId: number, paneRef: string): Promise<void> {
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/zoom`, { paneId: paneRef });
 }
 
 /** Human-readable pane name: label, then title, then bare id. */

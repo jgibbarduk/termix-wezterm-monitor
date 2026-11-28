@@ -16,7 +16,7 @@ import {
   withWezterm,
   zoomPane,
 } from "./hosts.js";
-import { isPaneId, type WeztermEnvironment } from "./wezterm.js";
+import { isPaneId, isPaneRef, type WeztermEnvironment } from "./wezterm.js";
 import { mapLimit, SUMMARY_CONCURRENCY, type SummaryCache } from "./summary.js";
 
 const MAX_TEXT_LINES = 2000;
@@ -56,9 +56,17 @@ function hostIdOf(req: Request): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function paneIdOf(req: Request): number | null {
+/**
+ * A pane route accepts a numeric id or a "MACHINE/ID" reference for a pane on
+ * another server. Both are validated before they reach a CLI flag.
+ */
+function paneRefOf(req: Request): string | null {
   const raw = req.params.paneId ?? req.body?.paneId;
-  return isPaneId(raw) ? Number(raw) : null;
+  if (raw === undefined || raw === null) return null;
+  const value = String(raw);
+  if (!isPaneRef(value)) return null;
+  if (value.includes("/")) return value;
+  return isPaneId(value) ? String(Number(value)) : null;
 }
 
 /** Load the host, then run `fn` with a live connection and detected environment. */
@@ -108,9 +116,9 @@ export function createWeztermRoutes(
   /** A slice of a pane's text, for the live preview. */
   router.get("/:hostId/panes/:paneId/text", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
     const requested = Number(req.query.lines);
     const lines = Number.isInteger(requested) && requested > 0
@@ -119,9 +127,9 @@ export function createWeztermRoutes(
 
     try {
       const text = await withHost(ctx, hostId, (conn, env) =>
-        paneTextFor(conn, env, paneId, lines),
+        paneTextFor(conn, env, paneRef, lines),
       );
-      res.json({ paneId, lines, text });
+      res.json({ paneRef, lines, text });
     } catch (error) {
       sendError(res, error);
     }
@@ -129,14 +137,14 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/split", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
     const direction = req.body?.direction === "bottom" ? "bottom" : "right";
 
     try {
       const created = await withHost(ctx, hostId, (conn, env) =>
-        splitPane(conn, env, paneId, direction),
+        splitPane(conn, env, paneRef, direction),
       );
       summary.invalidate(hostId);
       res.json({ paneId: created });
@@ -178,14 +186,14 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/panes/:paneId/kill", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
     try {
-      await withHost(ctx, hostId, (conn, env) => killPane(conn, env, paneId));
+      await withHost(ctx, hostId, (conn, env) => killPane(conn, env, paneRef));
       summary.invalidate(hostId);
-      res.json({ killed: paneId });
+      res.json({ killed: paneRef });
     } catch (error) {
       sendError(res, error);
     }
@@ -193,13 +201,13 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/panes/:paneId/focus", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
     try {
-      await withHost(ctx, hostId, (conn, env) => focusPane(conn, env, paneId));
-      res.json({ focused: paneId });
+      await withHost(ctx, hostId, (conn, env) => focusPane(conn, env, paneRef));
+      res.json({ focused: paneRef });
     } catch (error) {
       sendError(res, error);
     }
@@ -207,14 +215,14 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/panes/:paneId/label", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
     const label = typeof req.body?.label === "string" ? req.body.label.slice(0, 120) : "";
 
     try {
-      await withHost(ctx, hostId, (conn, env) => setPaneLabel(conn, env, paneId, label));
-      res.json({ paneId, label });
+      await withHost(ctx, hostId, (conn, env) => setPaneLabel(conn, env, paneRef, label));
+      res.json({ paneRef, label });
     } catch (error) {
       sendError(res, error);
     }
@@ -239,9 +247,9 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/panes/:paneId/send", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
     const text = typeof req.body?.text === "string" ? req.body.text : null;
     if (text === null) return res.status(400).json({ error: "Missing text" });
     if (text.length > MAX_SEND_BYTES) {
@@ -250,7 +258,7 @@ export function createWeztermRoutes(
     const submit = req.body?.submit === true;
 
     try {
-      await withHost(ctx, hostId, (conn, env) => sendText(conn, env, paneId, text, submit));
+      await withHost(ctx, hostId, (conn, env) => sendText(conn, env, paneRef, text, submit));
       res.json({ sent: true });
     } catch (error) {
       sendError(res, error);
@@ -259,13 +267,13 @@ export function createWeztermRoutes(
 
   router.post("/:hostId/panes/:paneId/zoom", async (req, res) => {
     const hostId = hostIdOf(req);
-    const paneId = paneIdOf(req);
+    const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
-    if (paneId === null) return res.status(400).json({ error: "Invalid pane id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
     try {
-      await withHost(ctx, hostId, (conn, env) => zoomPane(conn, env, paneId));
-      res.json({ paneId });
+      await withHost(ctx, hostId, (conn, env) => zoomPane(conn, env, paneRef));
+      res.json({ paneRef });
     } catch (error) {
       sendError(res, error);
     }

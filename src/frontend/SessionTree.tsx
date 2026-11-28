@@ -40,7 +40,7 @@ export function SessionTree({
 }: {
   hostId: number;
   windows: WeztermWindow[];
-  selectedPaneId: number | null;
+  selectedPaneId: string | null;
   onSelect: (pane: WeztermPane | null) => void;
   onChanged: () => void;
 }) {
@@ -175,8 +175,8 @@ export function SessionTree({
 
                     {!tabClosed &&
                       tab.panes.map((pane) => {
-                        const selected = pane.paneId === selectedPaneId;
-                        const paneKey = `p${pane.paneId}`;
+                        const selected = pane.paneRef === selectedPaneId;
+                        const paneKey = `p${pane.paneRef}`;
                         const paneEditing = editing === paneKey;
                         return (
                           <div
@@ -204,7 +204,7 @@ export function SessionTree({
                             {paneEditing ? (
                               <div className="flex min-w-0 flex-1">
                                 {editor(paneKey, (value) =>
-                                  labelPane(hostId, pane.paneId, value),
+                                  labelPane(hostId, pane.paneRef, value),
                                 )}
                               </div>
                             ) : (
@@ -217,14 +217,14 @@ export function SessionTree({
                                 </IconButton>
                                 <IconButton
                                   title={t("actions.focus")}
-                                  onClick={() => act(() => focusPane(hostId, pane.paneId))}
+                                  onClick={() => act(() => focusPane(hostId, pane.paneRef))}
                                 >
                                   <Focus className="size-3" />
                                 </IconButton>
                                 <IconButton
                                   title={t("actions.splitRight")}
                                   onClick={() =>
-                                    act(() => splitPane(hostId, pane.paneId, "right"))
+                                    act(() => splitPane(hostId, pane.paneRef, "right"))
                                   }
                                 >
                                   <SplitSquareHorizontal className="size-3" />
@@ -232,20 +232,20 @@ export function SessionTree({
                                 <IconButton
                                   title={t("actions.splitDown")}
                                   onClick={() =>
-                                    act(() => splitPane(hostId, pane.paneId, "bottom"))
+                                    act(() => splitPane(hostId, pane.paneRef, "bottom"))
                                   }
                                 >
                                   <SplitSquareVertical className="size-3" />
                                 </IconButton>
                                 <IconButton
                                   title={t("actions.zoom")}
-                                  onClick={() => act(() => zoomPane(hostId, pane.paneId))}
+                                  onClick={() => act(() => zoomPane(hostId, pane.paneRef))}
                                 >
                                   <Maximize2 className="size-3" />
                                 </IconButton>
                                 <IconButton
                                   title={t("actions.kill")}
-                                  onClick={() => act(() => killPane(hostId, pane.paneId))}
+                                  onClick={() => act(() => killPane(hostId, pane.paneRef))}
                                 >
                                   <Scissors className="size-3" />
                                 </IconButton>
