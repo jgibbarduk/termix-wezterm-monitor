@@ -120,6 +120,8 @@ export function createWeztermRoutes(
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
     if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
+    // html carries the pane's colours and styles; text is the plain grid.
+    const format = req.query.format === "html" ? "html" : "text";
     const requested = Number(req.query.lines);
     const lines = Number.isInteger(requested) && requested > 0
       ? Math.min(requested, MAX_TEXT_LINES)
@@ -127,9 +129,9 @@ export function createWeztermRoutes(
 
     try {
       const text = await withHost(ctx, hostId, (conn, env) =>
-        paneTextFor(conn, env, paneRef, lines),
+        paneTextFor(conn, env, paneRef, lines, format),
       );
-      res.json({ paneRef, lines, text });
+      res.json({ paneRef, lines, format, text });
     } catch (error) {
       sendError(res, error);
     }

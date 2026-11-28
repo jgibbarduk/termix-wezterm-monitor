@@ -86,8 +86,9 @@ export async function paneTextFor(
   env: WeztermEnvironment,
   paneRef: string,
   lines: number,
+  format: "text" | "html" = "text",
 ): Promise<string> {
-  return paneText(conn, env, paneRef, lines);
+  return paneText(conn, env, paneRef, lines, format);
 }
 
 /** `cli split-pane` returns the new pane id on stdout. */

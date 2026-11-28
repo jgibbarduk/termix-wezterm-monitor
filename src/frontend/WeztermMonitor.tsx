@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import {
-  invokeAction,
   useHost,
   usePermission,
+  useTabs,
+  useToast,
   useTranslation,
 } from "@termix-ssh/plugin-sdk/frontend";
 import { LoadingState } from "@termix-ssh/plugin-sdk/ui";
@@ -34,6 +35,8 @@ export function WeztermMonitor({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
+  const tabs = useTabs();
   const allowed = usePermission("use");
   const [selected, setSelected] = useState<WeztermPane | null>(null);
   const host = useHost(hostId ?? undefined);
@@ -113,14 +116,20 @@ export function WeztermMonitor({
                   type="button"
                   className="w-full rounded-md border border-border px-2 py-1 text-xs hover:bg-accent"
                   onClick={() => {
-                    // Hand off to the SSH terminal plugin: it knows how to open
-                    // a tab for this host, and this plugin never opens raw SSH.
-                    // The reference passes the host record; ssh-terminal reads
-                    // its id, so a real record is both safer and untyped-cast free.
+                    // `terminal.open` is an action the SSH Terminal plugin
+                    // answers, not core. Calling it directly means the button
+                    // does nothing wherever that plugin does not register it,
+                    // so open the tab through the shell API instead: it is
+                    // core, takes the host record, and needs no other plugin.
                     if (!host) return;
-                    void invokeAction("terminal.open", host as never, {
-                      label: paneName(liveSelected),
-                    }).catch(() => undefined);
+                    try {
+                      tabs.openTab(host, "terminal", {
+                        label: paneName(liveSelected),
+                        forceNewTab: true,
+                      });
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : String(error));
+                    }
                   }}
                 >
                   {t("actions.openTerminal")}

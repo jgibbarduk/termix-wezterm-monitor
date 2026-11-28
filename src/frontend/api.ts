@@ -83,10 +83,11 @@ export async function fetchPaneText(
   hostId: number,
   paneRef: string,
   lines = 200,
+  format: "text" | "html" = "text",
 ): Promise<string> {
   const { data } = await api().get<{ text: string }>(
     `/${hostId}/panes/${encodeURIComponent(paneRef)}/text`,
-    { params: { lines } },
+    { params: { lines, format } },
   );
   return data.text;
 }

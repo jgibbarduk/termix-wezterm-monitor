@@ -396,11 +396,16 @@ export function isPaneId(value: unknown): value is number {
 }
 
 /** Text for a pane, most recent lines last, as `cli get-text` returns it. */
+/**
+ * A pane's text. `format: "html"` gives coloured, styled markup (`get-text
+ * --format html`); `"text"` gives the plain characters.
+ */
 export async function paneText(
   conn: Client,
   env: WeztermEnvironment,
   paneRef: string,
   lines = 200,
+  format: "text" | "html" = "text",
 ): Promise<string> {
   const start = Math.max(0, lines);
   const target = paneRef.includes("/")
@@ -411,6 +416,7 @@ export async function paneText(
     ...target,
     "--start-line",
     String(-start),
+    ...(format === "html" ? ["--format", "html"] : []),
   ]);
 }
 
