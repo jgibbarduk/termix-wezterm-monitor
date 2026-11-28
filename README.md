@@ -67,6 +67,12 @@ locations (`$WEZTERM_UNIX_SOCKET`, `~/.local/share/{wezterm,thinkterm}/sock`,
 and the XDG runtime dir). It looks by absolute path first, because a
 non-interactive SSH command does not inherit your interactive `PATH`.
 
+## Docs
+
+- [ThinkTerm: what the source says](docs/thinkterm.md) — the `cli list` JSON
+  contract, why `pane_id` is sometimes a string, and what this plugin
+  deliberately leaves out.
+
 ## Development
 
 ```bash
