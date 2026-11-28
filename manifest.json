@@ -1,12 +1,14 @@
 {
   "id": "wezterm-monitor",
   "name": "WezTerm Monitor",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Browse and control WezTerm / ThinkTerm windows, tabs and panes across your hosts.",
   "author": {
     "name": "James Gibbard"
   },
   "license": "Apache-2.0",
+  "repository": "https://github.com/jgibbarduk/termix-wezterm-monitor",
+  "docs": "https://github.com/jgibbarduk/termix-wezterm-monitor/tree/main/docs",
   "category": "Terminal",
   "icon": "PanelsTopLeft",
   "features": [

@@ -100,5 +100,13 @@
     "tab": "tab {id}",
     "zoom": "zoom",
     "noPermission": "You do not have access to WezTerm Monitor."
+  },
+  "toolbar": {
+    "prevPane": "Previous pane",
+    "nextPane": "Next pane",
+    "closeConfirmTitle": "Close this pane?",
+    "closeConfirmBody": "Whatever is running in the focused WezTerm pane ends.",
+    "closeConfirmAction": "Close pane",
+    "noFocusedPane": "No focused WezTerm pane on that host."
   }
 }

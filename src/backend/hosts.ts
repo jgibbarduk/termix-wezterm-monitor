@@ -86,7 +86,7 @@ export async function paneTextFor(
   env: WeztermEnvironment,
   paneRef: string,
   lines: number,
-  format: "text" | "html" = "text",
+  format: "text" | "vt" = "text",
 ): Promise<string> {
   return paneText(conn, env, paneRef, lines, format);
 }
@@ -196,4 +196,39 @@ export async function zoomPane(
   paneRef: string,
 ): Promise<void> {
   await runCli(conn, env, ["zoom-pane", ...paneTarget(paneRef), "--toggle"]);
+}
+
+/**
+ * The pane the mux itself has focused, which is what a tmux-style bar acts on.
+ *
+ * WezTerm reports this per pane as `is_active`. There is no "current pane" for
+ * a connection that did not start inside a pane, so a bar has to ask the list
+ * rather than rely on `$WEZTERM_PANE`.
+ */
+export async function activePane(
+  conn: Client,
+  env: WeztermEnvironment,
+): Promise<WeztermPane> {
+  const panes = await listPanes(conn, env);
+  const active = panes.find((pane) => pane.isActive && !pane.isRemote);
+  if (!active) {
+    throw new WeztermUnavailableError(
+      "No focused WezTerm pane on this host. WezTerm must be running on that desktop's display.",
+    );
+  }
+  return active;
+}
+
+/** Walk to the next or previous pane within the focused pane's tab. */
+export async function activatePaneDirection(
+  conn: Client,
+  env: WeztermEnvironment,
+  paneRef: string,
+  direction: "Next" | "Prev" | "Left" | "Right" | "Up" | "Down",
+): Promise<void> {
+  await runCli(conn, env, [
+    "activate-pane-direction",
+    ...paneTarget(paneRef),
+    direction,
+  ]);
 }

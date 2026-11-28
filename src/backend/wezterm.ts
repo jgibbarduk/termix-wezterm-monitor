@@ -395,17 +395,22 @@ export function isPaneId(value: unknown): value is number {
   return Number.isInteger(n) && n >= 0 && n < 1_000_000_000;
 }
 
-/** Text for a pane, most recent lines last, as `cli get-text` returns it. */
 /**
- * A pane's text. `format: "html"` gives coloured, styled markup (`get-text
- * --format html`); `"text"` gives the plain characters.
+ * A pane's text, most recent lines last, as `cli get-text` returns it.
+ * `format: "vt"` keeps the SGR escape sequences that colour it
+ * (`get-text --format vt`, the same as `--escapes`); `"text"` strips them.
+ *
+ * Not `--format html`: that hands back markup built from a remote program's
+ * output, which the preview would then have to sanitise and inject. Escape
+ * sequences become styled React spans instead, so nothing the pane printed is
+ * ever parsed as HTML.
  */
 export async function paneText(
   conn: Client,
   env: WeztermEnvironment,
   paneRef: string,
   lines = 200,
-  format: "text" | "html" = "text",
+  format: "text" | "vt" = "text",
 ): Promise<string> {
   const start = Math.max(0, lines);
   const target = paneRef.includes("/")
@@ -416,7 +421,7 @@ export async function paneText(
     ...target,
     "--start-line",
     String(-start),
-    ...(format === "html" ? ["--format", "html"] : []),
+    ...(format === "vt" ? ["--format", "vt"] : []),
   ]);
 }
 

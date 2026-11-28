@@ -3,6 +3,8 @@ import type { Client } from "ssh2";
 import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
 import {
   WeztermUnavailableError,
+  activatePaneDirection,
+  activePane,
   focusPane,
   killPane,
   listPanes,
@@ -17,6 +19,7 @@ import {
   zoomPane,
 } from "./hosts.js";
 import { isPaneId, isPaneRef, type WeztermEnvironment } from "./wezterm.js";
+import type { EventWatch } from "./events.js";
 import { mapLimit, SUMMARY_CONCURRENCY, type SummaryCache } from "./summary.js";
 
 const MAX_TEXT_LINES = 2000;
@@ -84,11 +87,43 @@ export function createWeztermRoutes(
   ctx: PluginContext,
   router: Router,
   summary: SummaryCache,
+  events: EventWatch,
 ): void {
+  // `use` is declared in the manifest and granted to admin and user. The
+  // frontend hides the UI for anyone without it, but hiding is not gating: a
+  // frame can still call these routes, so every one of them answers 403 first.
+  // The guide writes this cast: a PluginMiddleware is the same handler Express
+  // takes, but the SDK types it against its own Router shape.
+  router.use(ctx.rbac.require("use") as never);
+
   /**
    * The whole monitor view for one host: windows, tabs, panes and which
    * flavour answered. This is the call the tab makes when it opens and on
    * each refresh.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/overview:
+   *   get:
+   *     summary: Every window, tab and pane on one host
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     responses:
+   *       200:
+   *         description: The pane tree, the detected binary and socket, and the pane count
+   *       400:
+   *         description: Invalid host id
+   *       403:
+   *         description: No wezterm-monitor.use permission, or no access to the host
+   *       404:
+   *         description: Host not found
+   *       409:
+   *         description: The host has no running WezTerm or ThinkTerm mux
    */
   router.get("/:hostId/overview", async (req, res) => {
     const hostId = hostIdOf(req);
@@ -101,7 +136,31 @@ export function createWeztermRoutes(
     }
   });
 
-  /** Just the pane list, for the operations surface and the panel. */
+  /**
+   * Just the pane list, for the operations surface and the panel.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes:
+   *   get:
+   *     summary: List the panes on one host
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     responses:
+   *       200:
+   *         description: The panes, each with its id, tab, window, cwd and state
+   *       400:
+   *         description: Invalid host id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.get("/:hostId/panes", async (req, res) => {
     const hostId = hostIdOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
@@ -113,15 +172,59 @@ export function createWeztermRoutes(
     }
   });
 
-  /** A slice of a pane's text, for the live preview. */
+  /**
+   * A slice of a pane's text, for the live preview.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/text:
+   *   get:
+   *     summary: Read a pane's recent text
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         description: A pane id, or `MACHINE/ID` for a pane on another server
+   *         schema:
+   *           type: string
+   *       - in: query
+   *         name: lines
+   *         schema:
+   *           type: integer
+   *           default: 200
+   *           maximum: 2000
+   *       - in: query
+   *         name: format
+   *         description: "`vt` keeps the colour escape sequences; `text` strips them"
+   *         schema:
+   *           type: string
+   *           enum: [text, vt]
+   *           default: text
+   *     responses:
+   *       200:
+   *         description: The text, its format and the line count
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.get("/:hostId/panes/:paneId/text", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
     if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
 
-    // html carries the pane's colours and styles; text is the plain grid.
-    const format = req.query.format === "html" ? "html" : "text";
+    // vt keeps the escape sequences that colour the text; text is the plain
+    // grid. Neither is markup, so nothing the pane printed is ever parsed.
+    const format = req.query.format === "vt" ? "vt" : "text";
     const requested = Number(req.query.lines);
     const lines = Number.isInteger(requested) && requested > 0
       ? Math.min(requested, MAX_TEXT_LINES)
@@ -137,6 +240,42 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/split:
+   *   post:
+   *     summary: Split a pane
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             properties:
+   *               paneId:
+   *                 type: string
+   *               direction:
+   *                 type: string
+   *                 enum: [right, bottom]
+   *                 default: right
+   *     responses:
+   *       200:
+   *         description: The new pane's id
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/split", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -155,6 +294,42 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/spawn:
+   *   post:
+   *     summary: Open a new window or tab
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     requestBody:
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             properties:
+   *               cwd:
+   *                 type: string
+   *                 description: A URI the CLI accepts verbatim
+   *               windowId:
+   *                 type: integer
+   *               newWindow:
+   *                 type: boolean
+   *     responses:
+   *       200:
+   *         description: The new pane's id
+   *       400:
+   *         description: Invalid host id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/spawn", async (req, res) => {
     const hostId = hostIdOf(req);
     if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
@@ -186,6 +361,34 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/kill:
+   *   post:
+   *     summary: Close a pane
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     responses:
+   *       200:
+   *         description: The pane that was closed
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or less than edit access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/panes/:paneId/kill", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -201,6 +404,34 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/focus:
+   *   post:
+   *     summary: Focus a pane
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     responses:
+   *       200:
+   *         description: The pane that took focus
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/panes/:paneId/focus", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -215,6 +446,44 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/label:
+   *   post:
+   *     summary: Set a pane's label
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             properties:
+   *               label:
+   *                 type: string
+   *                 description: Empty clears the label
+   *     responses:
+   *       200:
+   *         description: The pane and its new label
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/panes/:paneId/label", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -230,6 +499,43 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/tabs/{tabId}/title:
+   *   post:
+   *     summary: Rename a tab
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: tabId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             properties:
+   *               title:
+   *                 type: string
+   *     responses:
+   *       200:
+   *         description: The tab and its new title
+   *       400:
+   *         description: Invalid host or tab id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/tabs/:tabId/title", async (req, res) => {
     const hostId = hostIdOf(req);
     const tabId = Number(req.params.tabId);
@@ -247,6 +553,49 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/send:
+   *   post:
+   *     summary: Send text to a pane
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required: [text]
+   *             properties:
+   *               text:
+   *                 type: string
+   *               submit:
+   *                 type: boolean
+   *                 description: Press Enter after the text, as `send-text --enter` does
+   *     responses:
+   *       200:
+   *         description: The text was sent
+   *       400:
+   *         description: Invalid host or pane id, or missing text
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   *       413:
+   *         description: The text is longer than 64 KiB
+   */
   router.post("/:hostId/panes/:paneId/send", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -267,6 +616,34 @@ export function createWeztermRoutes(
     }
   });
 
+  /**
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/zoom:
+   *   post:
+   *     summary: Toggle a pane's zoom
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     responses:
+   *       200:
+   *         description: The pane whose zoom was toggled
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
   router.post("/:hostId/panes/:paneId/zoom", async (req, res) => {
     const hostId = hostIdOf(req);
     const paneRef = paneRefOf(req);
@@ -281,7 +658,172 @@ export function createWeztermRoutes(
     }
   });
 
-  /** Pane counts for every host the user can see, for the dashboard card. */
+  /**
+   * The pane the mux has focused. A terminal toolbar is not a pane, so it has
+   * no `$WEZTERM_PANE` to act on; this is how it asks which pane the user means.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/active-pane:
+   *   get:
+   *     summary: The pane the mux currently has focused
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     responses:
+   *       200:
+   *         description: The focused pane, or null when none is focused
+   *       400:
+   *         description: Invalid host id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux, or no pane has focus
+   */
+  router.get("/:hostId/active-pane", async (req, res) => {
+    const hostId = hostIdOf(req);
+    if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
+
+    try {
+      const pane = await withHost(ctx, hostId, (conn, env) => activePane(conn, env));
+      res.json({ pane });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  /**
+   * Move the mux's focus to the next or previous pane, as tmux's bar does.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/panes/{paneId}/activate:
+   *   post:
+   *     summary: Focus an adjacent pane
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *       - in: path
+   *         name: paneId
+   *         required: true
+   *         schema:
+   *           type: string
+   *     requestBody:
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             properties:
+   *               direction:
+   *                 type: string
+   *                 enum: [Next, Prev, Up, Down, Left, Right]
+   *                 default: Next
+   *     responses:
+   *       200:
+   *         description: The pane it moved from and the direction
+   *       400:
+   *         description: Invalid host or pane id
+   *       403:
+   *         description: No permission, or no access to the host
+   *       409:
+   *         description: The host has no running mux
+   */
+  router.post("/:hostId/panes/:paneId/activate", async (req, res) => {
+    const hostId = hostIdOf(req);
+    const paneRef = paneRefOf(req);
+    if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
+    if (paneRef === null) return res.status(400).json({ error: "Invalid pane id" });
+    const requested = req.body?.direction;
+    const direction =
+      requested === "Prev" || requested === "Up" || requested === "Down" ||
+      requested === "Left" || requested === "Right"
+        ? requested
+        : "Next";
+
+    try {
+      await withHost(ctx, hostId, (conn, env) =>
+        activatePaneDirection(conn, env, paneRef, direction),
+      );
+      res.json({ from: paneRef, direction });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  /**
+   * Whether live events are available for this host, so a view knows whether to
+   * listen or fall back to polling. A host with no mux answers `streaming:
+   * false` rather than failing: polling still works there.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/{hostId}/events-status:
+   *   get:
+   *     summary: Whether the live event stream is available for one host
+   *     tags:
+   *       - WezTerm Monitor
+   *     parameters:
+   *       - in: path
+   *         name: hostId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     responses:
+   *       200:
+   *         description: The host id, whether events can stream (and why not), and the socket path
+   *       400:
+   *         description: Invalid host id
+   *       403:
+   *         description: No permission, or no access to the host
+   */
+  router.get("/:hostId/events-status", async (req, res) => {
+    const hostId = hostIdOf(req);
+    if (hostId === null) return res.status(400).json({ error: "Invalid host id" });
+
+    // `cli events` is ThinkTerm's, not WezTerm's, so stock WezTerm gets an
+    // honest "no" and the view keeps polling. A host that cannot be reached at
+    // all is also a "no" rather than an error: the caller only wants to know
+    // which transport to use, and an unreachable host is not the question.
+    let streaming = false;
+    let reason: string | undefined;
+    try {
+      streaming = await withHost(ctx, hostId, async (_conn, env) =>
+        env.flavour === "thinkterm",
+      );
+      if (!streaming) reason = "Streaming needs ThinkTerm; this host runs WezTerm.";
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
+    }
+    res.json({
+      hostId,
+      streaming,
+      ...(reason ? { reason } : {}),
+      socket: "/plugin-ws/wezterm-monitor/events",
+    });
+  });
+
+  /**
+   * Pane counts for every host the user can see, for the dashboard card.
+   *
+   * @openapi
+   * /plugin-api/wezterm-monitor/summary:
+   *   get:
+   *     summary: Pane counts for every host the caller can see
+   *     tags:
+   *       - WezTerm Monitor
+   *     responses:
+   *       200:
+   *         description: One row per host, with availability, pane count and any error
+   *       403:
+   *         description: No wezterm-monitor.use permission
+   */
   router.get("/summary", async (req, res) => {
     try {
       const hosts = await ctx.hosts.list();

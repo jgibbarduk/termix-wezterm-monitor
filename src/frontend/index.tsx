@@ -1,10 +1,12 @@
 import { PanelsTopLeft } from "lucide-react";
 import type { TabProps, TermixApp } from "@termix-ssh/plugin-sdk/frontend";
 import { setWeztermApi } from "./api.js";
+import { setMuxEventSocket } from "./use-mux-events.js";
 import { WeztermMonitor } from "./WeztermMonitor.js";
 import { HostWeztermMonitorSection } from "./HostWeztermMonitorSection.js";
 import { WeztermPanel, useWeztermCompanionDefaults } from "./WeztermPanel.js";
 import { WeztermHostsCard } from "./WeztermHostsCard.js";
+import { registerTerminalToolbar } from "./TerminalToolbar.js";
 
 const VIEW_ID = "wezterm_monitor";
 
@@ -26,7 +28,13 @@ function weztermEnabled(host: { pluginSettings?: Record<string, unknown> } | und
 
 export function activate(app: TermixApp): void {
   setWeztermApi(app.api);
-  app.onDispose(() => setWeztermApi(null));
+  // The socket opener is async and per call; a component reaches it through
+  // this module rather than through `app`, which a view never sees.
+  setMuxEventSocket(app.wsUrl);
+  app.onDispose(() => {
+    setWeztermApi(null);
+    setMuxEventSocket(null);
+  });
 
   app.registerTab(VIEW_ID, WeztermTab, {
     icon: PanelsTopLeft,
@@ -69,6 +77,11 @@ export function activate(app: TermixApp): void {
     defaults: true,
     component: HostWeztermMonitorSection,
   });
+
+  // The row of pane buttons above an SSH terminal. Registered before the
+  // companion so a host with the plugin on shows them whether or not the
+  // panel has ever been opened.
+  registerTerminalToolbar(app);
 
   // Cores before 26.10.3 have no panels beside tabs.
   if (typeof app.registerCompanion === "function") {

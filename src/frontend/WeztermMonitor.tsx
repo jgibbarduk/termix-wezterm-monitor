@@ -15,6 +15,7 @@ import {
   type WeztermPane,
 } from "./api.js";
 import { usePolling } from "./use-polling.js";
+import { useMuxEvents } from "./use-mux-events.js";
 
 /**
  * The monitor itself, shared by the tab and the companion panel.
@@ -43,8 +44,28 @@ export function WeztermMonitor({
 
   const { data, error, loading, reload } = usePolling(
     () => (hostId === null ? Promise.resolve(null) : fetchOverview(hostId)),
-    { visible: isVisible && allowed, key: hostId },
+    // Slower than the old 5 s tick on purpose: the event stream below wakes the
+    // view the moment the mux changes, so this is only the safety net for a
+    // host with no stream, a dropped socket, or a missed message.
+    { visible: isVisible && allowed, intervalMs: 15_000, key: hostId },
   );
+
+  const [streamNotice, setStreamNotice] = useState<string | null>(null);
+
+  // Live hints from the host's mux. A change signal re-reads the tree now
+  // instead of waiting for the next poll; a notice is something `cli list`
+  // cannot express at all (a program exiting, a bell).
+  useMuxEvents({
+    hostId,
+    enabled: isVisible && allowed,
+    onSignal: (signal) => {
+      if (signal.kind === "notice") {
+        setStreamNotice(signal.text ?? signal.event);
+        return;
+      }
+      reload();
+    },
+  });
 
   // A kill or a pane closing elsewhere leaves the selection pointing at a
   // pane that no longer exists; drop it rather than polling a dead id.
@@ -87,8 +108,20 @@ export function WeztermMonitor({
             {total} {t("status.panes")}
             {flavour ? ` · ${flavour}` : ""}
           </span>
-          <span className="text-[10px] text-muted-foreground" title={environmentLabel}>
-            {environmentLabel}
+          <span className="flex items-center gap-2">
+            {streamNotice && (
+              <button
+                type="button"
+                onClick={() => setStreamNotice(null)}
+                className="max-w-[16rem] truncate rounded-md border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                title={streamNotice}
+              >
+                {streamNotice}
+              </button>
+            )}
+            <span className="text-[10px] text-muted-foreground" title={environmentLabel}>
+              {environmentLabel}
+            </span>
           </span>
         </div>
       )}

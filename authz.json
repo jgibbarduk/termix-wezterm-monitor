@@ -9,58 +9,123 @@
     "GET /plugin-api/wezterm-monitor/:hostId/overview": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "GET /plugin-api/wezterm-monitor/:hostId/panes": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "GET /plugin-api/wezterm-monitor/:hostId/panes/:paneId/text": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/split": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/spawn": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/kill": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "edit" },
+      "resource": {
+        "kind": "host",
+        "min": "edit"
+      },
       "destructive": true
     },
     "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/send": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/label": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/focus": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/zoom": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     },
     "POST /plugin-api/wezterm-monitor/:hostId/tabs/:tabId/title": {
       "access": "user",
       "permission": "wezterm-monitor.use",
-      "resource": { "kind": "host", "min": "connect" }
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
+    },
+    "GET /plugin-api/wezterm-monitor/:hostId/active-pane": {
+      "access": "user",
+      "permission": "wezterm-monitor.use",
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
+    },
+    "POST /plugin-api/wezterm-monitor/:hostId/panes/:paneId/activate": {
+      "access": "user",
+      "permission": "wezterm-monitor.use",
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
+    },
+    "WS /plugin-ws/wezterm-monitor/events": {
+      "access": "user",
+      "permission": "wezterm-monitor.use",
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
+    },
+    "GET /plugin-api/wezterm-monitor/:hostId/events-status": {
+      "access": "user",
+      "permission": "wezterm-monitor.use",
+      "resource": {
+        "kind": "host",
+        "min": "connect"
+      }
     }
   }
 }

@@ -13,7 +13,7 @@ import { activate } from "../../src/backend/index.js";
  * rather than silently succeeding.
  */
 
-async function serverFor() {
+async function serverFor(permissions?: string[]) {
   const router = express.Router();
   const fake = createMockCtx({
     capabilities: [
@@ -25,6 +25,7 @@ async function serverFor() {
       "operations:provide",
     ],
     router: () => router,
+    ...(permissions ? { permissions } : {}),
     hosts: [
       {
         id: 1,
@@ -59,6 +60,30 @@ async function serverFor() {
 }
 
 describe("route validation", () => {
+  it("refuses every route to a user without the plugin permission", async () => {
+    // A frame can reach these routes even when the UI is hidden, so the gate
+    // has to be on the backend. Hiding the tab is not a permission check.
+    const { base, close } = await serverFor([]);
+    try {
+      for (const path of ["/summary", "/1/overview", "/1/panes", "/1/panes/18/text"]) {
+        const res = await fetch(`${base}${path}`);
+        expect(res.status, path).toBe(403);
+      }
+    } finally {
+      close();
+    }
+  });
+
+  it("lets a user who holds the permission through to validation", async () => {
+    const { base, close } = await serverFor(["use"]);
+    try {
+      const res = await fetch(`${base}/abc/overview`);
+      expect(res.status).toBe(400);
+    } finally {
+      close();
+    }
+  });
+
   it("rejects a host id that is not a positive integer", async () => {
     const { base, close } = await serverFor();
     try {
@@ -128,6 +153,49 @@ describe("route validation", () => {
       // a message is the contract; a 200 with empty panes would be a lie.
       expect([409, 500]).toContain(res.status);
       expect(typeof (await res.json()).error).toBe("string");
+    } finally {
+      close();
+    }
+  });
+});
+
+describe("pane navigation routes", () => {
+  it("rejects a bad pane id on activate before reaching the shell", async () => {
+    const { base, close } = await serverFor();
+    try {
+      const res = await fetch(`${base}/1/panes/not%20a%20pane/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ direction: "Next" }),
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Invalid pane id");
+    } finally {
+      close();
+    }
+  });
+
+  it("rejects a bad host id on active-pane", async () => {
+    const { base, close } = await serverFor();
+    try {
+      const res = await fetch(`${base}/0/active-pane`);
+      expect(res.status).toBe(400);
+    } finally {
+      close();
+    }
+  });
+
+  it("falls back to Next for a direction it does not know", async () => {
+    const { base, close } = await serverFor();
+    try {
+      // The mock client throws on exec, so this reaches the SSH layer: the
+      // point is that an unknown direction is not a 400.
+      const res = await fetch(`${base}/1/panes/18/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ direction: "sideways" }),
+      });
+      expect(res.status).not.toBe(400);
     } finally {
       close();
     }

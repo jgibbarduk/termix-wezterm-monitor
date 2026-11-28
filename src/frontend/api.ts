@@ -83,7 +83,7 @@ export async function fetchPaneText(
   hostId: number,
   paneRef: string,
   lines = 200,
-  format: "text" | "html" = "text",
+  format: "text" | "vt" = "text",
 ): Promise<string> {
   const { data } = await api().get<{ text: string }>(
     `/${hostId}/panes/${encodeURIComponent(paneRef)}/text`,
@@ -174,4 +174,21 @@ export function cwdPath(cwd: string): string {
   } catch {
     return cwd;
   }
+}
+
+/** The pane the mux has focused, or null when no pane is focused there. */
+export async function fetchActivePane(hostId: number): Promise<WeztermPane | null> {
+  const { data } = await api().get<{ pane: WeztermPane | null }>(`/${hostId}/active-pane`);
+  return data.pane;
+}
+
+/** Move the mux's focus to an adjacent pane. */
+export async function activatePane(
+  hostId: number,
+  paneRef: string,
+  direction: "Next" | "Prev" | "Up" | "Down" | "Left" | "Right" = "Next",
+): Promise<void> {
+  await api().post(`/${hostId}/panes/${encodeURIComponent(paneRef)}/activate`, {
+    direction,
+  });
 }
