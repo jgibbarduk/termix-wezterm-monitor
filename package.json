@@ -1,0 +1,45 @@
+{
+  "name": "termix-plugin-wezterm-monitor",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Show and drive WezTerm/ThinkTerm windows, tabs and panes from Termix.",
+  "scripts": {
+    "build": "termix-plugin build",
+    "test": "termix-plugin test",
+    "typecheck": "tsc --noEmit",
+    "validate": "termix-plugin validate",
+    "pack": "termix-plugin pack",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@termix-ssh/plugin-sdk": "^2.11.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@types/ssh2": "^1.15.6",
+    "express": "^5.3.0",
+    "lucide-react": "^1.75.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ssh2": "^1.17.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jgibbarduk/termix-wezterm-monitor.git"
+  },
+  "keywords": [
+    "termix",
+    "termix-plugin",
+    "wezterm",
+    "thinkterm",
+    "terminal",
+    "multiplexer"
+  ]
+}

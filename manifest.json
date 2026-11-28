@@ -1,0 +1,211 @@
+{
+  "id": "wezterm-monitor",
+  "name": "WezTerm Monitor",
+  "version": "0.6.0",
+  "description": "Browse and control WezTerm / ThinkTerm windows, tabs and panes across your hosts.",
+  "author": {
+    "name": "James Gibbard"
+  },
+  "license": "Apache-2.0",
+  "category": "Terminal",
+  "icon": "PanelsTopLeft",
+  "features": [
+    "Every host's WezTerm/ThinkTerm windows, tabs and panes in one place",
+    "Live pane text preview",
+    "Create, split, kill and rename panes, tabs and windows",
+    "Focus a pane or send it text",
+    "A WezTerm panel beside any SSH terminal",
+    "Works with stock WezTerm and ThinkTerm"
+  ],
+  "engine": {
+    "termix": ">=26.11.2-0",
+    "api": "^2.7.0"
+  },
+  "capabilities": [
+    "hosts:read",
+    "credentials:use",
+    "ssh:connect",
+    "network:serve",
+    "ui:surface",
+    "operations:provide"
+  ],
+  "contributes": {
+    "tabs": [
+      {
+        "id": "wezterm_monitor",
+        "titleKey": "nav.weztermMonitor",
+        "icon": "PanelsTopLeft",
+        "openFrom": [
+          "host-context-menu",
+          "palette"
+        ]
+      }
+    ],
+    "permissions": [
+      {
+        "name": "use",
+        "titleKey": "permissions.use.title",
+        "descriptionKey": "permissions.use.description",
+        "defaultRoles": [
+          "admin",
+          "user"
+        ]
+      }
+    ],
+    "settings": {
+      "host": {
+        "enableKey": "enableWeztermMonitor",
+        "enableLabelKey": "settings.host.enable.label",
+        "enableDescriptionKey": "settings.host.enable.description",
+        "fields": []
+      },
+      "user": [
+        {
+          "key": "companionAutoOpen",
+          "type": "boolean",
+          "labelKey": "settings.user.companionAutoOpen.label",
+          "descriptionKey": "settings.user.companionAutoOpen.description",
+          "default": false
+        },
+        {
+          "key": "companionSide",
+          "type": "select",
+          "labelKey": "settings.user.companionSide.label",
+          "descriptionKey": "settings.user.companionSide.description",
+          "default": "right",
+          "options": [
+            {
+              "value": "right",
+              "labelKey": "settings.user.companionSide.right"
+            },
+            {
+              "value": "left",
+              "labelKey": "settings.user.companionSide.left"
+            },
+            {
+              "value": "bottom",
+              "labelKey": "settings.user.companionSide.bottom"
+            }
+          ]
+        },
+        {
+          "key": "companionSize",
+          "type": "number",
+          "labelKey": "settings.user.companionSize.label",
+          "descriptionKey": "settings.user.companionSize.description",
+          "min": 240,
+          "max": 900,
+          "default": 300
+        },
+        {
+          "key": "companionEdgeButton",
+          "type": "boolean",
+          "labelKey": "settings.user.companionEdgeButton.label",
+          "descriptionKey": "settings.user.companionEdgeButton.description",
+          "default": true
+        }
+      ]
+    },
+    "hostCapability": {
+      "key": "enableWeztermMonitor",
+      "labelKey": "hosts.tabWeztermMonitor",
+      "editorTab": "wezterm-monitor"
+    },
+    "uses": [
+      "terminal.view",
+      "terminal.open"
+    ],
+    "operations": {
+      "actions": [
+        {
+          "id": "wezterm-monitor.list-panes",
+          "titleKey": "operations.list.title",
+          "scope": "host",
+          "risk": "read",
+          "permission": "use",
+          "hostAccess": "connect",
+          "when": {
+            "settings": {
+              "enableWeztermMonitor": true
+            }
+          },
+          "surfaces": {
+            "assistant": true,
+            "mcp": true,
+            "palette": false
+          }
+        },
+        {
+          "id": "wezterm-monitor.pane-count",
+          "titleKey": "operations.count.title",
+          "scope": "host",
+          "risk": "read",
+          "permission": "use",
+          "hostAccess": "connect",
+          "when": {
+            "settings": {
+              "enableWeztermMonitor": true
+            }
+          },
+          "surfaces": {
+            "palette": false
+          }
+        },
+        {
+          "id": "wezterm-monitor.kill-pane",
+          "titleKey": "operations.kill.title",
+          "icon": "X",
+          "scope": "resource",
+          "resource": "wezterm-monitor.pane",
+          "risk": "destructive",
+          "permission": "use",
+          "hostAccess": "edit",
+          "dryRun": "describe",
+          "when": {
+            "settings": {
+              "enableWeztermMonitor": true
+            }
+          }
+        }
+      ],
+      "resources": [
+        {
+          "id": "wezterm-monitor.pane",
+          "titleKey": "operations.panes.title",
+          "icon": "SquareTerminal",
+          "list": "wezterm-monitor.list-panes",
+          "key": "paneId",
+          "name": "title",
+          "status": "state",
+          "tab": "wezterm_monitor",
+          "columns": [
+            {
+              "key": "workspace",
+              "titleKey": "operations.panes.workspace"
+            },
+            {
+              "key": "cwd",
+              "titleKey": "operations.panes.cwd"
+            }
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "id": "wezterm-monitor.panes",
+          "titleKey": "operations.panes.title",
+          "read": "wezterm-monitor.pane-count",
+          "scope": "host",
+          "kind": "count",
+          "refreshSec": 120
+        }
+      ]
+    }
+  },
+  "locales": "locales",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ]
+}

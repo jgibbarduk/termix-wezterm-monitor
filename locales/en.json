@@ -1,0 +1,104 @@
+{
+  "nav": {
+    "weztermMonitor": "WezTerm"
+  },
+  "tab": {
+    "title": "WezTerm",
+    "pickHost": "Pick a host to see its WezTerm windows.",
+    "noPanes": "This host has a WezTerm mux server but no panes open.",
+    "empty": "Nothing running."
+  },
+  "hosts": {
+    "tabWeztermMonitor": "WezTerm Monitor"
+  },
+  "permissions": {
+    "use": {
+      "title": "Use WezTerm Monitor",
+      "description": "See and control WezTerm windows, tabs and panes on hosts."
+    }
+  },
+  "settings": {
+    "host": {
+      "enable": {
+        "label": "Enable WezTerm Monitor",
+        "description": "Show this host's WezTerm windows, tabs and panes in Termix."
+      }
+    },
+    "user": {
+      "companionAutoOpen": {
+        "label": "Open the WezTerm panel automatically",
+        "description": "Open the panel beside an SSH terminal when the host has WezTerm Monitor on."
+      },
+      "companionSide": {
+        "label": "Panel side",
+        "description": "Which edge the WezTerm panel opens on.",
+        "right": "Right",
+        "left": "Left",
+        "bottom": "Bottom"
+      },
+      "companionSize": {
+        "label": "Panel size",
+        "description": "Pixels of width, or height when the panel is at the bottom."
+      },
+      "companionEdgeButton": {
+        "label": "Show the edge button",
+        "description": "Draw a button on the terminal's edge that opens and closes the WezTerm panel."
+      }
+    }
+  },
+  "operations": {
+    "list": {
+      "title": "List WezTerm panes on a host"
+    },
+    "count": {
+      "title": "Count WezTerm panes on a host"
+    },
+    "kill": {
+      "title": "Close a WezTerm pane"
+    },
+    "panes": {
+      "title": "WezTerm panes",
+      "workspace": "Workspace",
+      "cwd": "Directory"
+    }
+  },
+  "card": {
+    "title": "WezTerm panes"
+  },
+  "companion": {
+    "toggle": "WezTerm panel",
+    "panes": "panes",
+    "loading": "Reading panes…",
+    "noMux": "No WezTerm mux on this host",
+    "refresh": "Refresh"
+  },
+  "actions": {
+    "attach": "Attach in a terminal",
+    "focus": "Focus in WezTerm",
+    "kill": "Close pane",
+    "label": "Set label",
+    "newTab": "New tab",
+    "newWindow": "New window",
+    "openTab": "Open the full view",
+    "openTerminal": "Open in Termix",
+    "refresh": "Refresh",
+    "rename": "Rename",
+    "send": "Send text",
+    "sendPlaceholder": "Type a command to run in this pane",
+    "sending": "Sending…",
+    "splitDown": "Split down",
+    "splitRight": "Split right",
+    "zoom": "Toggle zoom"
+  },
+  "status": {
+    "noMux": "No WezTerm mux server on this host",
+    "unavailable": "unavailable",
+    "panes": "panes",
+    "loading": "Loading…",
+    "failed": "Could not read this host's panes",
+    "window": "window {id}",
+    "tab": "tab {id}",
+    "zoom": "zoom",
+    "noPermission": "You do not have access to WezTerm Monitor."
+  }
+}

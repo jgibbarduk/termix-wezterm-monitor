@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.tmxplug
+*.tmxplug.sig
+*.tmxplug.provenance.json
