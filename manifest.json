@@ -1,7 +1,7 @@
 {
   "id": "wezterm-monitor",
   "name": "WezTerm Monitor",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Browse and control WezTerm / ThinkTerm windows, tabs and panes across your hosts.",
   "author": {
     "name": "James Gibbard"
@@ -39,6 +39,13 @@
           "host-context-menu",
           "palette"
         ]
+      }
+    ],
+    "dashboardCards": [
+      {
+        "id": "wezterm-hosts",
+        "titleKey": "card.title",
+        "icon": "PanelsTopLeft"
       }
     ],
     "permissions": [
